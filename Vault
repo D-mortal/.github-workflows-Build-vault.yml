@@ -1,0 +1,1836 @@
+name: Build Final Android Vault
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: دریافت مخزن
+        uses: actions/checkout@v4
+
+      - name: ساخت نسخه نهایی Vault
+        shell: bash
+        run: |
+          cat > /tmp/build_vault.py <<'PYTHON'
+          from pathlib import Path
+          import json
+          import shutil
+          import zipfile
+          import textwrap
+          import uuid
+          import os
+
+          ROOT = Path.cwd()
+          VAULT = ROOT / "Final-Vault"
+          ZIP_FILE = ROOT / "My-lovely-ai-Android.zip"
+
+          if VAULT.exists():
+              shutil.rmtree(VAULT)
+
+          if ZIP_FILE.exists():
+              ZIP_FILE.unlink()
+
+          # ---------------------------------------------------------
+          # ابزارهای پایه
+          # ---------------------------------------------------------
+
+          def write(path, content):
+              target = VAULT / path
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_text(
+                  textwrap.dedent(content).lstrip(),
+                  encoding="utf-8"
+              )
+
+          def write_json(path, data):
+              target = VAULT / path
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_text(
+                  json.dumps(data, ensure_ascii=False, indent=2),
+                  encoding="utf-8"
+              )
+
+          def copy_if_exists(source, destination):
+              source = ROOT / source
+              destination = VAULT / destination
+
+              if source.exists():
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+
+                  if source.is_dir():
+                      if destination.exists():
+                          shutil.rmtree(destination)
+                      shutil.copytree(source, destination)
+                  else:
+                      shutil.copy2(source, destination)
+
+          # ---------------------------------------------------------
+          # ساخت پوشه‌ها
+          # ---------------------------------------------------------
+
+          folders = [
+              "00-خانه",
+              "01-ورودی",
+              "02-دانش پایه/مفاهیم فلسفی",
+              "02-دانش پایه/واژگان فلسفی",
+              "02-دانش پایه/فلاسفه",
+              "02-دانش پایه/مکاتب و سنت‌های فکری",
+              "02-دانش پایه/آثار و منابع",
+              "03-تفکر نقادانه/استدلال‌ها",
+              "03-تفکر نقادانه/مغالطه‌ها و سوگیری‌ها",
+              "03-تفکر نقادانه/جدل‌ها و مسائل بنیادین",
+              "03-تفکر نقادانه/سوالات باز",
+              "04-آزمایشگاه/آزمایشگاه فلسفی",
+              "04-آزمایشگاه/آزمایش‌های فکری",
+              "05-من متفکر/ایده‌های شخصی",
+              "05-من متفکر/نقل‌قول‌ها",
+              "05-من متفکر/اصول زندگی",
+              "90-نقشه‌ها",
+              "91-راهنما",
+              "98-قالب‌ها",
+              "99-پیوست‌ها",
+              ".obsidian/snippets",
+              ".obsidian/plugins",
+          ]
+
+          for folder in folders:
+              (VAULT / folder).mkdir(parents=True, exist_ok=True)
+
+          # ---------------------------------------------------------
+          # صفحه خانه
+          # ---------------------------------------------------------
+
+          write("00-خانه/🏠 خانه.md", r'''
+          ---
+          type: dashboard
+          cssclasses:
+            - lovely-home
+          aliases:
+            - خانه
+            - Home
+          ---
+
+          # 🏠 نظام فکری دوم
+
+          > [!quote] باغ ذهن تو
+          > هر یادداشت یک بذر است؛ ثبتش کن، پیوندش بزن و کم‌کم پرورشش بده.
+
+          ## ✨ چه چیزی می‌خواهی بسازی؟
+
+          ```button
+          name 💡 مفهوم جدید
+          type command
+          action QuickAdd: مفهوم جدید
+          color blue
+          ```
+
+          ```button
+          name 📖 واژه جدید
+          type command
+          action QuickAdd: واژه جدید
+          color blue
+          ```
+
+          ```button
+          name 👤 فیلسوف جدید
+          type command
+          action QuickAdd: فیلسوف جدید
+          color purple
+          ```
+
+          ```button
+          name 📚 منبع جدید
+          type command
+          action QuickAdd: منبع جدید
+          color purple
+          ```
+
+          ```button
+          name 🔗 تحلیل استدلال
+          type command
+          action QuickAdd: تحلیل استدلال
+          color red
+          ```
+
+          ```button
+          name ⚠️ مغالطه یا سوگیری
+          type command
+          action QuickAdd: مغالطه یا سوگیری
+          color red
+          ```
+
+          ```button
+          name ❓ سؤال باز
+          type command
+          action QuickAdd: سؤال باز
+          color green
+          ```
+
+          ```button
+          name 💭 ایده شخصی
+          type command
+          action QuickAdd: ایده شخصی
+          color yellow
+          ```
+
+          ```button
+          name 🧪 آزمایش فکری
+          type command
+          action QuickAdd: آزمایش فکری
+          color green
+          ```
+
+          > [!tip] اگر دکمه‌ای در اولین اجرا فقط به شکل کد دیده شد
+          > به `Settings → Community plugins` برو و افزونه‌های **Buttons** و **QuickAdd** را فعال کن؛ سپس این صفحه را در حالت Reading view باز کن.
+
+          ---
+
+          ## 🧭 رفتن به بخش‌ها
+
+          - [[02-دانش پایه/🧱 دانش پایه|🧱 دانش پایه]]
+          - [[03-تفکر نقادانه/⚔️ تفکر نقادانه|⚔️ تفکر نقادانه]]
+          - [[04-آزمایشگاه/🧪 آزمایشگاه|🧪 آزمایشگاه]]
+          - [[05-من متفکر/✍️ من متفکر|✍️ من متفکر]]
+          - [[01-ورودی/📥 ورودی|📥 یادداشت‌های ورودی]]
+          - [[90-نقشه‌ها/🕸️ نقشه مفهومی.canvas|🕸️ نقشهٔ مفهومی]]
+          - [[91-راهنما/📱 شروع در اندروید|📱 راهنمای اندروید]]
+          - [[00-خانه/⚙️ تغییر نام بخش‌ها و دکمه‌ها|⚙️ تغییر نام‌ها]]
+
+          ---
+
+          ## 📥 آخرین یادداشت‌های ورودی
+
+          ```dataview
+          TABLE WITHOUT ID
+            file.link AS "یادداشت",
+            file.ctime AS "ساخته‌شده"
+          FROM "01-ورودی"
+          SORT file.ctime DESC
+          LIMIT 8
+          ```
+
+          ## 🌱 مفاهیم نیازمند تکمیل
+
+          ```dataview
+          TABLE WITHOUT ID
+            file.link AS "مفهوم",
+            summary AS "تعریف کوتاه",
+            status AS "وضعیت"
+          FROM "02-دانش پایه/مفاهیم فلسفی"
+          WHERE status != "پایدار"
+          SORT file.mtime DESC
+          LIMIT 10
+          ```
+
+          ## ❓ سؤالات باز
+
+          ```dataview
+          LIST
+          FROM "03-تفکر نقادانه/سوالات باز"
+          WHERE status = "باز"
+          SORT file.mtime DESC
+          LIMIT 10
+          ```
+          ''')
+
+          # ---------------------------------------------------------
+          # تغییر نام بخش‌ها
+          # ---------------------------------------------------------
+
+          write("00-خانه/⚙️ تغییر نام بخش‌ها و دکمه‌ها.md", r'''
+          ---
+          type: settings-guide
+          cssclasses:
+            - lovely-note
+          ---
+
+          # ⚙️ تغییر نام بخش‌ها و دکمه‌ها
+
+          تمام نام‌ها قابل تغییرند. بهتر است تفاوت این سه مورد را بدانیم:
+
+          1. **نام دکمه:** چیزی که روی خانه می‌بینی.
+          2. **نام فرمان QuickAdd:** فرمانی که دکمه اجرا می‌کند.
+          3. **نام پوشهٔ مقصد:** محل ذخیره‌شدن یادداشت.
+
+          ## تغییر سادهٔ متن دکمه
+
+          صفحهٔ [[🏠 خانه]] را در حالت ویرایش باز کن و مثلاً:
+
+          ```text
+          name 👤 فیلسوف جدید
+          ```
+
+          را به این تبدیل کن:
+
+          ```text
+          name 👤 متفکر جدید
+          ```
+
+          این تغییر فقط ظاهر دکمه را عوض می‌کند و هیچ لینکی خراب نمی‌شود.
+
+          ## تغییر نام فرمان
+
+          برو به:
+
+          `Settings → QuickAdd → Manage Choices`
+
+          نام Choice را تغییر بده. بعد در خانه، عبارت جلوی `action` را نیز دقیقاً مطابق آن بنویس.
+
+          مثال:
+
+          ```text
+          action QuickAdd: متفکر جدید
+          ```
+
+          ## تغییر پوشهٔ مقصد
+
+          در تنظیم همان Choice، مقدار Folder را عوض کن.
+
+          > [!warning] تغییر نام پوشه
+          > پوشه را از داخل خود Obsidian تغییر نام بده تا لینک‌ها بهتر مدیریت شوند.  
+          > گزینهٔ **Automatically update internal links** باید روشن بماند.
+
+          ## نام‌های پیشنهادی فعلی
+
+          | کاربرد | نام فعلی | قابل تغییر به |
+          |---|---|---|
+          | concept | مفهوم جدید | مدخل مفهومی |
+          | term | واژه جدید | اصطلاح تازه |
+          | philosopher | فیلسوف جدید | متفکر جدید |
+          | source | منبع جدید | کتاب یا مقاله |
+          | argument | تحلیل استدلال | استدلال تازه |
+          | fallacy | مغالطه یا سوگیری | خطای فکری |
+          | open-question | سؤال باز | پرسش پژوهشی |
+          | personal-idea | ایده شخصی | فکر من |
+          ''')
+
+          # ---------------------------------------------------------
+          # صفحات اصلی دسته‌ها
+          # ---------------------------------------------------------
+
+          write("01-ورودی/📥 ورودی.md", r'''
+          ---
+          type: dashboard
+          cssclasses: [lovely-note]
+          ---
+
+          # 📥 ورودی
+
+          اینجا محل موقت نوشته‌های خام است؛ نه محل دائمی همهٔ دانش.
+
+          > [!tip] قانون ساده
+          > سریع بنویس. بعداً تصمیم بگیر که یادداشت باید به کدام بخش منتقل شود.
+
+          ```dataview
+          TABLE WITHOUT ID
+            file.link AS "یادداشت",
+            file.ctime AS "تاریخ ثبت"
+          FROM "01-ورودی"
+          WHERE file.name != "📥 ورودی"
+          SORT file.ctime DESC
+          ```
+          ''')
+
+          write("02-دانش پایه/🧱 دانش پایه.md", r'''
+          ---
+          type: dashboard
+          cssclasses: [lovely-note]
+          ---
+
+          # 🧱 دانش پایه
+
+          - [[02-دانش پایه/مفاهیم فلسفی/💡 مفاهیم فلسفی|💡 مفاهیم فلسفی]]
+          - [[02-دانش پایه/واژگان فلسفی/📖 واژگان فلسفی|📖 واژگان فلسفی]]
+          - [[02-دانش پایه/فلاسفه/👤 فلاسفه|👤 فلاسفه]]
+          - [[02-دانش پایه/مکاتب و سنت‌های فکری/🏛️ مکاتب و سنت‌های فکری|🏛️ مکاتب و سنت‌های فکری]]
+          - [[02-دانش پایه/آثار و منابع/📚 آثار و منابع|📚 آثار و منابع]]
+          ''')
+
+          write("03-تفکر نقادانه/⚔️ تفکر نقادانه.md", r'''
+          ---
+          type: dashboard
+          cssclasses: [lovely-note]
+          ---
+
+          # ⚔️ تفکر نقادانه
+
+          - [[03-تفکر نقادانه/استدلال‌ها/🔗 استدلال‌ها|🔗 استدلال‌ها]]
+          - [[03-تفکر نقادانه/مغالطه‌ها و سوگیری‌ها/⚠️ مغالطه‌ها و سوگیری‌ها|⚠️ مغالطه‌ها و سوگیری‌ها]]
+          - [[03-تفکر نقادانه/جدل‌ها و مسائل بنیادین/🌀 جدل‌ها و مسائل بنیادین|🌀 جدل‌ها و مسائل بنیادین]]
+          - [[03-تفکر نقادانه/سوالات باز/❓ سوالات باز|❓ سوالات باز]]
+          ''')
+
+          write("04-آزمایشگاه/🧪 آزمایشگاه.md", r'''
+          ---
+          type: dashboard
+          cssclasses: [lovely-note]
+          ---
+
+          # 🧪 آزمایشگاه
+
+          - [[04-آزمایشگاه/آزمایشگاه فلسفی/🧪 آزمایشگاه فلسفی|آزمایشگاه فلسفی]]
+          - [[04-آزمایشگاه/آزمایش‌های فکری/🎭 آزمایش‌های فکری|آزمایش‌های فکری]]
+          - [[90-نقشه‌ها/🕸️ نقشه مفهومی.canvas|بازکردن نقشهٔ مفهومی]]
+          ''')
+
+          write("05-من متفکر/✍️ من متفکر.md", r'''
+          ---
+          type: dashboard
+          cssclasses: [lovely-note]
+          ---
+
+          # ✍️ من متفکر
+
+          - [[05-من متفکر/ایده‌های شخصی/💭 ایده‌های شخصی|💭 ایده‌های شخصی]]
+          - [[05-من متفکر/نقل‌قول‌ها/❝ نقل‌قول‌ها|❝ نقل‌قول‌ها]]
+          - [[05-من متفکر/اصول زندگی/⚖️ اصول زندگی|⚖️ اصول زندگی]]
+          ''')
+
+          index_pages = {
+              "02-دانش پایه/مفاهیم فلسفی/💡 مفاهیم فلسفی.md":
+              ("💡 مفاهیم فلسفی", "concept", "تعریف کوتاه"),
+
+              "02-دانش پایه/واژگان فلسفی/📖 واژگان فلسفی.md":
+              ("📖 واژگان فلسفی", "term", "ریشه یا معنی"),
+
+              "02-دانش پایه/فلاسفه/👤 فلاسفه.md":
+              ("👤 فلاسفه", "philosopher", "سنت فکری"),
+
+              "02-دانش پایه/مکاتب و سنت‌های فکری/🏛️ مکاتب و سنت‌های فکری.md":
+              ("🏛️ مکاتب و سنت‌های فکری", "school", "خلاصه"),
+
+              "02-دانش پایه/آثار و منابع/📚 آثار و منابع.md":
+              ("📚 آثار و منابع", "source", "نوع منبع"),
+
+              "03-تفکر نقادانه/استدلال‌ها/🔗 استدلال‌ها.md":
+              ("🔗 استدلال‌ها", "argument", "نتیجه"),
+
+              "03-تفکر نقادانه/مغالطه‌ها و سوگیری‌ها/⚠️ مغالطه‌ها و سوگیری‌ها.md":
+              ("⚠️ مغالطه‌ها و سوگیری‌ها", "fallacy", "تعریف کوتاه"),
+
+              "03-تفکر نقادانه/جدل‌ها و مسائل بنیادین/🌀 جدل‌ها و مسائل بنیادین.md":
+              ("🌀 جدل‌ها و مسائل بنیادین", "debate", "پرسش محوری"),
+
+              "03-تفکر نقادانه/سوالات باز/❓ سوالات باز.md":
+              ("❓ سوالات باز", "open-question", "وضعیت"),
+
+              "04-آزمایشگاه/آزمایشگاه فلسفی/🧪 آزمایشگاه فلسفی.md":
+              ("🧪 آزمایشگاه فلسفی", "lab", "نتیجه"),
+
+              "04-آزمایشگاه/آزمایش‌های فکری/🎭 آزمایش‌های فکری.md":
+              ("🎭 آزمایش‌های فکری", "thought-experiment", "پرسش"),
+
+              "05-من متفکر/ایده‌های شخصی/💭 ایده‌های شخصی.md":
+              ("💭 ایده‌های شخصی", "personal-idea", "خلاصه"),
+
+              "05-من متفکر/نقل‌قول‌ها/❝ نقل‌قول‌ها.md":
+              ("❝ نقل‌قول‌ها", "quote", "گوینده"),
+
+              "05-من متفکر/اصول زندگی/⚖️ اصول زندگی.md":
+              ("⚖️ اصول زندگی", "life-principle", "خلاصه"),
+          }
+
+          for path, (title, note_type, column) in index_pages.items():
+              folder = str(Path(path).parent).replace("\\", "/")
+              filename = Path(path).stem
+
+              write(path, f'''
+              ---
+              type: dashboard
+              cssclasses: [lovely-note]
+              ---
+
+              # {title}
+
+              ```dataview
+              TABLE WITHOUT ID
+                file.link AS "عنوان",
+                summary AS "{column}",
+                status AS "وضعیت"
+              FROM "{folder}"
+              WHERE file.name != "{filename}"
+              SORT file.mtime DESC
+              ```
+              ''')
+
+          # ---------------------------------------------------------
+          # قالب‌ها
+          # ---------------------------------------------------------
+
+          write("98-قالب‌ها/قالب مفهوم.md", r'''
+          ---
+          type: concept
+          aliases: []
+          summary:
+          status: نیازمند بررسی
+          maturity: نهال
+          origin-language:
+          associated-with: []
+          source-work: []
+          related: []
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          updated: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses:
+            - lovely-note
+            - concept-note
+          ---
+
+          # 💡 <% tp.file.title %>
+
+          > [!abstract] در یک نگاه
+          > تعریف یک‌خطی و روشن را اینجا بنویس.
+
+          > [!info] شناسنامهٔ مفهوم
+          > **وابسته به:**  
+          > **زبان یا خاستگاه:**  
+          > **نخستین یا مهم‌ترین کاربرد:**  
+          > **اثر یا منبع کلیدی:**  
+
+          ## چرا مهم است؟
+
+          نشانگر اصلی اهمیت این مفهوم چیست؟
+
+          ## تعریف دقیق
+
+          ## خاستگاه و تاریخچه
+
+          ## مثال ساده
+
+          ## سوءبرداشت رایج
+
+          > [!warning] سوءبرداشت
+          > 
+
+          ## نقدها و دیدگاه مخالف
+
+          ## مفاهیم مرتبط
+
+          - [[ ]]
+
+          ## منابع معتبر
+
+          - منبع اولیه:
+          - Stanford Encyclopedia of Philosophy:
+          - Internet Encyclopedia of Philosophy:
+          - Britannica:
+          - Wikipedia:
+          - منبع فارسی:
+
+          ## برداشت من
+
+          > [!personal] یادداشت شخصی
+          > 
+
+          ## پرسش‌های باز
+
+          - [ ] 
+          ''')
+
+          write("98-قالب‌ها/قالب واژه.md", r'''
+          ---
+          type: term
+          aliases: []
+          summary:
+          status: نیازمند بررسی
+          maturity: نهال
+          original-form:
+          origin-language:
+          coined-by: []
+          related: []
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, term-note]
+          ---
+
+          # 📖 <% tp.file.title %>
+
+          > [!abstract] معنی کوتاه
+          > معنی دقیق و یک‌خطی را اینجا بنویس.
+
+          > [!info] شناسنامهٔ واژه
+          > **صورت اصلی:**  
+          > **زبان و خاستگاه:**  
+          > **ساخته یا مشهورشده توسط:**  
+          > **دوره:**  
+
+          ## معنای دقیق
+
+          ## ریشه‌شناسی
+
+          ## کاربرد فلسفی
+
+          ## تفاوت با واژه‌های نزدیک
+
+          | واژه | تفاوت |
+          |---|---|
+          | [[ ]] | |
+
+          ## مثال
+
+          ## منابع
+
+          ## برداشت من
+          ''')
+
+          write("98-قالب‌ها/قالب فیلسوف.md", r'''
+          ---
+          type: philosopher
+          aliases: []
+          summary:
+          status: نیازمند بررسی
+          born:
+          died:
+          nationality:
+          schools: []
+          key-concepts: []
+          key-works: []
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, person-note]
+          ---
+
+          # 👤 <% tp.file.title %>
+
+          > [!abstract] در یک نگاه
+          > این متفکر چه مسئله‌ای را تغییر داد؟
+
+          > [!info] شناسنامه
+          > **ملیت:**  
+          > **زندگی:**  
+          > **سنت یا مکتب:**  
+          > **پرسش محوری:**  
+
+          ## زندگی و زمینهٔ تاریخی
+
+          ## ایده‌های کلیدی
+
+          - [[ ]]
+
+          ## آثار مهم
+
+          - [[ ]]
+
+          ## متأثر از / تأثیر بر
+
+          - **متأثر از:** [[ ]]
+          - **تأثیر بر:** [[ ]]
+
+          ## نقدها
+
+          ## نقل‌قول منتخب
+
+          > 
+
+          ## برداشت من
+          ''')
+
+          write("98-قالب‌ها/قالب منبع.md", r'''
+          ---
+          type: source
+          aliases: []
+          summary:
+          status: در صف مطالعه
+          source-type:
+          author: []
+          publication-year:
+          url:
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, source-note]
+          ---
+
+          # 📚 <% tp.file.title %>
+
+          > [!abstract] چرا این منبع مهم است؟
+          > 
+
+          ## مشخصات
+
+          - **نویسنده:** [[ ]]
+          - **نوع:** کتاب / مقاله / ویدئو / پادکست / صفحهٔ وب
+          - **سال:**
+          - **لینک:**
+
+          ## ادعای اصلی
+
+          ## نکته‌های کلیدی
+
+          - 
+
+          ## نقل‌قول‌ها
+
+          > 
+
+          ## مفاهیم مرتبط
+
+          - [[ ]]
+
+          ## ارزیابی اعتبار
+
+          ## برداشت من
+          ''')
+
+          write("98-قالب‌ها/قالب استدلال.md", r'''
+          ---
+          type: argument
+          aliases: []
+          summary:
+          status: نیازمند بررسی
+          validity: نامشخص
+          soundness: نامشخص
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, argument-note]
+          ---
+
+          # 🔗 <% tp.file.title %>
+
+          > [!abstract] نتیجه در یک جمله
+          > 
+
+          ## مقدمات
+
+          1. 
+          2. 
+
+          ## نتیجه
+
+          > بنابراین:
+
+          ## نقشهٔ استدلال
+
+          ```mermaid
+          flowchart TD
+              P1["مقدمهٔ ۱"] --> C["نتیجه"]
+              P2["مقدمهٔ ۲"] --> C
+          ```
+
+          ## ارزیابی
+
+          - **نوع:** قیاسی / استقرایی / بهترین تبیین
+          - **اعتبار:** معتبر / نامعتبر / نامشخص
+          - **استحکام:** مستحکم / نامستحکم / نامشخص
+
+          ## ضعیف‌ترین مقدمه
+
+          ## مغالطه‌های احتمالی
+
+          - [[ ]]
+
+          ## پاسخ‌ها و استدلال‌های رقیب
+
+          - [[ ]]
+
+          ## برداشت من
+          ''')
+
+          write("98-قالب‌ها/قالب مغالطه.md", r'''
+          ---
+          type: fallacy
+          aliases: []
+          summary:
+          status: نیازمند بررسی
+          category:
+          related: []
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, fallacy-note]
+          ---
+
+          # ⚠️ <% tp.file.title %>
+
+          > [!abstract] تعریف کوتاه
+          > 
+
+          ## الگوی خطا
+
+          ## چرا قانع‌کننده به نظر می‌رسد؟
+
+          ## مثال ساده
+
+          ## مثال واقعی
+
+          ## چگونه تشخیصش بدهم؟
+
+          ## چگونه پاسخ بدهم؟
+
+          ## خطاهای نزدیک
+
+          - [[ ]]
+
+          ## منابع
+          ''')
+
+          write("98-قالب‌ها/قالب سؤال باز.md", r'''
+          ---
+          type: open-question
+          aliases: []
+          summary:
+          status: باز
+          importance:
+          related: []
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, question-note]
+          ---
+
+          # ❓ <% tp.file.title %>
+
+          > [!question] پرسش
+          > سؤال را تا حد ممکن دقیق بنویس.
+
+          ## چرا مهم است؟
+
+          ## چه چیزی را از قبل می‌دانم؟
+
+          ## فرضیه‌های اولیه
+
+          - 
+
+          ## برای پاسخ چه باید بخوانم؟
+
+          - [ ] [[ ]]
+
+          ## شواهد موافق
+
+          ## شواهد مخالف
+
+          ## پاسخ موقت من
+
+          ## پرسش‌های فرعی
+
+          - [ ] 
+          ''')
+
+          write("98-قالب‌ها/قالب ایده شخصی.md", r'''
+          ---
+          type: personal-idea
+          aliases: []
+          summary:
+          status: خام
+          related: []
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, personal-note]
+          ---
+
+          # 💭 <% tp.file.title %>
+
+          > [!personal] جرقهٔ اصلی
+          > ایده را بدون وسواس ثبت کن.
+
+          ## توضیح
+
+          ## چرا ممکن است درست باشد؟
+
+          ## چه چیزی آن را رد می‌کند؟
+
+          ## ارتباط‌ها
+
+          - [[ ]]
+
+          ## قدم بعدی
+
+          - [ ] 
+          ''')
+
+          write("98-قالب‌ها/قالب آزمایش فکری.md", r'''
+          ---
+          type: thought-experiment
+          aliases: []
+          summary:
+          status: در حال بررسی
+          related: []
+          created: <% tp.date.now("YYYY-MM-DD") %>
+          cssclasses: [lovely-note, experiment-note]
+          ---
+
+          # 🎭 <% tp.file.title %>
+
+          > [!question] موقعیت فرضی
+          > 
+
+          ## قواعد و فرض‌ها
+
+          1. 
+          2. 
+
+          ## انتخاب یا پرسش اصلی
+
+          ## شهود اولیهٔ من
+
+          ## تحلیل مرحله‌به‌مرحله
+
+          ## اگر یکی از فرض‌ها عوض شود چه؟
+
+          ## نتیجه
+
+          ## مفاهیم مرتبط
+
+          - [[ ]]
+          ''')
+
+          # قالب Note Composer برای استخراج عبارت انتخاب‌شده
+          write("98-قالب‌ها/استخراج انتخاب به مفهوم.md", r'''
+          ---
+          type: concept
+          aliases: []
+          summary:
+          status: نیازمند بررسی
+          maturity: نهال
+          created: {{date:YYYY-MM-DD}}
+          cssclasses: [lovely-note, concept-note]
+          ---
+
+          # 💡 {{newTitle}}
+
+          > [!abstract] در یک نگاه
+          > تعریف یک‌خطی را اینجا بنویس.
+
+          ## زمینهٔ اولیه
+
+          این مفهوم از یادداشت [[{{fromTitle}}]] استخراج شد.
+
+          > [!quote] متن انتخاب‌شده
+          > {{content}}
+
+          ## چیزهایی که باید بررسی کنم
+
+          - [ ] تعریف دقیق
+          - [ ] خاستگاه یا واضع اصطلاح
+          - [ ] منبع اولیه
+          - [ ] نقد یا دیدگاه مخالف
+          - [ ] مفاهیم مرتبط
+
+          ## منابع
+
+          - 
+          ''')
+
+          # ---------------------------------------------------------
+          # نمونه مفهوم اخلاق بردگان
+          # ---------------------------------------------------------
+
+          write("02-دانش پایه/مفاهیم فلسفی/اخلاق بردگان.md", r'''
+          ---
+          type: concept
+          aliases:
+            - اخلاق برده
+            - اخلاق ارباب و برده
+            - slave morality
+            - Sklavenmoral
+          summary: نوعی ارزش‌گذاری واکنشی در تحلیل نیچه که از موضع ناتوانی و رنجش، ارزش‌های گروه مسلط را شر و برخی ویژگی‌های فرودستان را فضیلت بازتعریف می‌کند.
+          status: در حال مطالعه
+          maturity: در حال رشد
+          origin-language: آلمانی
+          associated-with:
+            - "[[فریدریش نیچه]]"
+          source-work:
+            - "[[تبارشناسی اخلاق]]"
+          related:
+            - "[[اخلاق اربابان]]"
+            - "[[رنجش]]"
+            - "[[وارونگی ارزش‌ها]]"
+          cssclasses:
+            - lovely-note
+            - concept-note
+          ---
+
+          # 💡 اخلاق بردگان
+
+          > [!abstract] در یک نگاه
+          > اخلاق بردگان در تحلیل نیچه نوعی ارزش‌گذاری واکنشی است که از موضع ناتوانی و رنجش، ارزش‌های گروه مسلط را «شر» و برخی ویژگی‌های فرودستان را «خوب» بازتعریف می‌کند.
+
+          > [!info] شناسنامهٔ مفهوم
+          > **وابسته به:** [[فریدریش نیچه]]  
+          > **صورت آلمانی:** *Sklavenmoral*  
+          > **بافت اصلی:** نقد تبارشناختی اخلاق اروپایی و مسیحی  
+          > **اثر کلیدی:** [[تبارشناسی اخلاق]]، مخصوصاً رسالهٔ اول  
+          > **مفهوم نزدیک:** [[رنجش|ressentiment]]
+
+          ## توضیح
+
+          نیچه میان شیوه‌های متفاوت ارزش‌گذاری تمایز می‌گذارد. در روایت او، اخلاق بردگان از یک واکنش و وارونه‌سازی ارزش‌ها شکل می‌گیرد: ویژگی‌های صاحبان قدرت «شر» خوانده می‌شوند و صفاتی مانند فروتنی، تحمل و فرمان‌برداری ارزش مثبت پیدا می‌کنند.
+
+          > [!warning] سوءبرداشت رایج
+          > این مفهوم را نباید فقط ناسزایی علیه افراد ضعیف دانست. موضوع اصلی نیچه بررسی تاریخی و روان‌شناختیِ چگونگی ساخته‌شدن ارزش‌هاست.
+
+          ## مفاهیم مرتبط
+
+          - [[اخلاق اربابان]]
+          - [[رنجش]]
+          - [[وارونگی ارزش‌ها]]
+          - [[اراده معطوف به قدرت]]
+          - [[تبارشناسی]]
+
+          ## منابع معتبر
+
+          - [Stanford Encyclopedia of Philosophy — Nietzsche’s Moral and Political Philosophy](https://plato.stanford.edu/entries/nietzsche-moral-political/)
+          - [Stanford Encyclopedia of Philosophy — Friedrich Nietzsche](https://plato.stanford.edu/entries/nietzsche/)
+          - [Internet Encyclopedia of Philosophy — Friedrich Nietzsche](https://iep.utm.edu/nietzsch/)
+          - [[تبارشناسی اخلاق]]
+
+          ## برداشت من
+
+          > [!personal] یادداشت شخصی
+          > آیا این تحلیل فقط دربارهٔ تاریخ اخلاق است، یا می‌توان نمونه‌های آن را در فرهنگ و سیاست امروز هم دید؟
+
+          ## پرسش‌های باز
+
+          - [ ] تفاوت دقیق [[رنجش]] با خشم معمولی چیست؟
+          - [ ] مهم‌ترین نقدها به این تقسیم‌بندی نیچه چیست؟
+          ''')
+
+          write("02-دانش پایه/فلاسفه/فریدریش نیچه.md", r'''
+          ---
+          type: philosopher
+          aliases:
+            - نیچه
+            - Friedrich Nietzsche
+          summary: فیلسوف آلمانی سده نوزدهم که اخلاق، حقیقت، دین و ارزش‌های فرهنگ اروپایی را به شیوه‌ای تبارشناختی نقد کرد.
+          status: در حال مطالعه
+          born: 1844
+          died: 1900
+          nationality: آلمانی
+          schools:
+            - فلسفه قاره‌ای
+          key-concepts:
+            - "[[اراده معطوف به قدرت]]"
+            - "[[رنجش]]"
+            - "[[اخلاق بردگان]]"
+          cssclasses: [lovely-note, person-note]
+          ---
+
+          # 👤 فریدریش نیچه
+
+          > [!abstract] در یک نگاه
+          > فیلسوف آلمانی سدهٔ نوزدهم که اخلاق، حقیقت، دین و ارزش‌های اروپایی را با رویکردی انتقادی و تبارشناختی بررسی کرد.
+
+          ## ایده‌های مرتبط
+
+          - [[اخلاق بردگان]]
+          - [[رنجش]]
+          - [[تبارشناسی]]
+          - [[مرگ خدا]]
+          - [[بازگشت جاودان]]
+
+          ## آثار مرتبط
+
+          - [[تبارشناسی اخلاق]]
+          - [[فراسوی نیک و بد]]
+          - [[چنین گفت زرتشت]]
+
+          ## منابع
+
+          - [Stanford Encyclopedia of Philosophy](https://plato.stanford.edu/entries/nietzsche/)
+          - [Internet Encyclopedia of Philosophy](https://iep.utm.edu/nietzsch/)
+          ''')
+
+          write("02-دانش پایه/آثار و منابع/تبارشناسی اخلاق.md", r'''
+          ---
+          type: source
+          aliases:
+            - در باب تبارشناسی اخلاق
+            - On the Genealogy of Morality
+          summary: اثری از نیچه دربارهٔ خاستگاه و دگرگونی مفاهیم اخلاقی مانند خیر، شر، گناه و وجدان معذب.
+          status: در صف مطالعه
+          source-type: کتاب
+          author:
+            - "[[فریدریش نیچه]]"
+          publication-year: 1887
+          cssclasses: [lovely-note, source-note]
+          ---
+
+          # 📚 تبارشناسی اخلاق
+
+          > [!abstract] در یک نگاه
+          > کتابی از [[فریدریش نیچه]] دربارهٔ خاستگاه و دگرگونی مفاهیم اخلاقی؛ یکی از منابع اصلی بحث [[اخلاق بردگان]] و [[رنجش]].
+
+          ## پرسش‌های مطالعه
+
+          - [ ] نیچه از «تبارشناسی» دقیقاً چه منظوری دارد؟
+          - [ ] نقش رنجش در وارونه‌سازی ارزش‌ها چیست؟
+          - [ ] تمایز «بد» و «شر» چگونه توضیح داده می‌شود؟
+          ''')
+
+          # ---------------------------------------------------------
+          # راهنمای اندروید
+          # ---------------------------------------------------------
+
+          write("91-راهنما/📱 شروع در اندروید.md", r'''
+          ---
+          type: guide
+          cssclasses: [lovely-note]
+          ---
+
+          # 📱 شروع در Android
+
+          ## ۱. Vault درست را باز کن
+
+          پس از دانلود و استخراج ZIP، در Obsidian گزینهٔ زیر را بزن:
+
+          `Open folder as vault`
+
+          سپس پوشهٔ `Final-Vault` را انتخاب کن.
+
+          ## ۲. افزونه‌های Community را فعال کن
+
+          برو به:
+
+          `Settings → Community plugins`
+
+          حالت Restricted Mode را خاموش و افزونه‌های زیر را فعال کن:
+
+          - QuickAdd
+          - Templater
+          - Buttons
+          - Dataview
+          - Homepage
+          - Highlightr
+          - Style Settings
+          - Omnisearch
+          - Excalidraw، در صورت نیاز
+
+          ## ۳. ساخت مفهوم
+
+          به [[🏠 خانه]] برو و دکمهٔ **مفهوم جدید** را لمس کن.
+
+          عنوان را وارد کن. کیبورد باز می‌شود و یادداشت جدید با قالب مفهوم ساخته خواهد شد.
+
+          ## ۴. Undo و Redo
+
+          در نوار ابزار بالای کیبورد، دکمه‌های Undo و Redo را قرار بده:
+
+          `Settings → Mobile → Manage toolbar options`
+
+          این دو فرمان را اضافه کن:
+
+          - Undo
+          - Redo
+
+          همچنین این فرمان‌ها مفیدند:
+
+          - Add internal link
+          - Toggle bold
+          - Toggle highlight
+          - Insert callout
+          - Insert attachment
+          - Open command palette
+
+          ## ۵. بازیابی متن پاک‌شده
+
+          برو به:
+
+          `Settings → Core plugins → File recovery → View snapshots`
+
+          نام یادداشت را جست‌وجو و نسخهٔ سالم را Restore کن.
+
+          > [!danger] مهم
+          > File Recovery جای Backup کامل را نمی‌گیرد. برای یادداشت‌های واقعی از Obsidian Sync، Syncthing یا FolderSync هم استفاده کن.
+
+          ## ۶. ساخت لینک ویکی
+
+          بنویس:
+
+          ```text
+          [[اخلاق بردگان]]
+          ```
+
+          با لمس لینک، صفحه باز می‌شود. روی بعضی بخش‌های Android با لمس طولانی می‌توان Preview را دید.
+
+          ## ۷. تبدیل متن انتخاب‌شده به یادداشت
+
+          متن را انتخاب کن، Command Palette را باز کن و فرمان زیر را اجرا کن:
+
+          `Note composer: Extract current selection`
+
+          این کار متن را به یک یادداشت جدا و لینک‌شده تبدیل می‌کند.
+
+          ## ۸. رنگ و هایلایت
+
+          برای هایلایت ساده:
+
+          ```text
+          ==این بخش مهم است==
+          ```
+
+          برای رنگ‌های بیشتر از Highlightr استفاده کن.
+
+          ## ۹. نمودار
+
+          - **Mermaid:** نمودارهای منطقی و مرحله‌ای
+          - **Canvas:** نقشهٔ مفهومی آزاد
+          - **Excalidraw:** طراحی دستی و تصویری
+          ''')
+
+          write("91-راهنما/🛟 نجات نوشته‌های پاک‌شده.md", r'''
+          ---
+          type: guide
+          cssclasses: [lovely-note]
+          ---
+
+          # 🛟 نجات نوشته‌های پاک‌شده
+
+          ## اگر همین الان متن را پاک کردی
+
+          از دکمهٔ **Undo** در نوار بالای کیبورد استفاده کن.
+
+          ## اگر یادداشت را بسته‌ای
+
+          برو به:
+
+          `Settings → Core plugins → File recovery → View snapshots`
+
+          ## اگر خود فایل حذف شده است
+
+          پوشهٔ `.trash` داخل Vault را بررسی کن، یا نسخه‌های Sync و Backup را ببین.
+
+          ## تنظیم پیشنهادی
+
+          - File Recovery روشن
+          - نگهداری Snapshot حداقل ۳۰ روز
+          - Backup روزانه روی محل دوم
+          - مخزن GitHub برای یادداشت شخصی حتماً Private
+          ''')
+
+          # ---------------------------------------------------------
+          # Canvas نمونه
+          # ---------------------------------------------------------
+
+          canvas = {
+              "nodes": [
+                  {
+                      "id": "home",
+                      "type": "file",
+                      "file": "02-دانش پایه/مفاهیم فلسفی/اخلاق بردگان.md",
+                      "x": 0,
+                      "y": 0,
+                      "width": 420,
+                      "height": 300,
+                      "color": "4"
+                  },
+                  {
+                      "id": "nietzsche",
+                      "type": "file",
+                      "file": "02-دانش پایه/فلاسفه/فریدریش نیچه.md",
+                      "x": -520,
+                      "y": -100,
+                      "width": 360,
+                      "height": 260,
+                      "color": "5"
+                  },
+                  {
+                      "id": "book",
+                      "type": "file",
+                      "file": "02-دانش پایه/آثار و منابع/تبارشناسی اخلاق.md",
+                      "x": 520,
+                      "y": -100,
+                      "width": 360,
+                      "height": 260,
+                      "color": "6"
+                  },
+                  {
+                      "id": "question",
+                      "type": "text",
+                      "text": "# پرسش باز\nآیا اخلاق بردگان فقط مفهومی تاریخی است یا در زندگی امروز نیز مصداق دارد؟",
+                      "x": 0,
+                      "y": 420,
+                      "width": 420,
+                      "height": 220,
+                      "color": "3"
+                  }
+              ],
+              "edges": [
+                  {
+                      "id": "edge1",
+                      "fromNode": "nietzsche",
+                      "fromSide": "right",
+                      "toNode": "home",
+                      "toSide": "left",
+                      "label": "صورت‌بندی و تحلیل"
+                  },
+                  {
+                      "id": "edge2",
+                      "fromNode": "book",
+                      "fromSide": "left",
+                      "toNode": "home",
+                      "toSide": "right",
+                      "label": "منبع اصلی"
+                  },
+                  {
+                      "id": "edge3",
+                      "fromNode": "home",
+                      "fromSide": "bottom",
+                      "toNode": "question",
+                      "toSide": "top",
+                      "label": "پرسش برای بررسی"
+                  }
+              ]
+          }
+
+          write_json("90-نقشه‌ها/🕸️ نقشه مفهومی.canvas", canvas)
+
+          # ---------------------------------------------------------
+          # CSS رابط فارسی و اندروید
+          # ---------------------------------------------------------
+
+          write(".obsidian/snippets/lovely-android.css", r'''
+          :root {
+            --lovely-bg: #111318;
+            --lovely-surface: #191c23;
+            --lovely-surface-2: #212630;
+            --lovely-border: rgba(255, 255, 255, 0.09);
+            --lovely-text: #f2eee7;
+            --lovely-muted: #aaa7a1;
+            --lovely-gold: #d5a85d;
+            --lovely-blue: #72a7d8;
+            --lovely-red: #da7f78;
+            --lovely-green: #77b997;
+            --lovely-purple: #ae8ed1;
+          }
+
+          body {
+            --font-text-size: 17px;
+            --line-height-normal: 1.85;
+            --link-color: var(--lovely-blue);
+            --link-color-hover: #9bc9f0;
+            --interactive-accent: var(--lovely-gold);
+          }
+
+          .markdown-source-view.mod-cm6 .cm-content,
+          .markdown-reading-view,
+          .markdown-preview-view {
+            direction: rtl;
+            text-align: right;
+          }
+
+          .cm-inline-code,
+          code,
+          pre,
+          .mermaid,
+          input,
+          textarea,
+          .metadata-property-value {
+            unicode-bidi: plaintext;
+          }
+
+          .markdown-preview-view,
+          .markdown-source-view.mod-cm6 .cm-scroller {
+            padding-left: max(18px, env(safe-area-inset-left));
+            padding-right: max(18px, env(safe-area-inset-right));
+          }
+
+          .lovely-note.markdown-preview-view,
+          .lovely-home.markdown-preview-view {
+            max-width: 850px;
+            margin: 0 auto;
+          }
+
+          .markdown-rendered h1 {
+            color: var(--lovely-gold);
+            margin-bottom: 1.2rem;
+          }
+
+          .markdown-rendered h2 {
+            border-bottom: 1px solid var(--lovely-border);
+            padding-bottom: 0.45rem;
+            margin-top: 2.3rem;
+          }
+
+          .markdown-rendered .internal-link {
+            text-decoration: none;
+            border-bottom: 1px dotted rgba(114, 167, 216, 0.55);
+            font-weight: 600;
+          }
+
+          .markdown-rendered .internal-link:hover,
+          .markdown-rendered .internal-link:active {
+            background: rgba(114, 167, 216, 0.13);
+            border-radius: 5px;
+          }
+
+          .popover.hover-popover {
+            max-width: min(92vw, 560px);
+            border: 1px solid var(--lovely-border);
+            border-radius: 18px;
+            box-shadow: 0 18px 50px rgba(0,0,0,.38);
+          }
+
+          .callout {
+            border-radius: 14px;
+            border-width: 1px;
+            box-shadow: 0 5px 18px rgba(0,0,0,.12);
+          }
+
+          .callout[data-callout="abstract"] {
+            --callout-color: 114, 167, 216;
+          }
+
+          .callout[data-callout="personal"] {
+            --callout-color: 174, 142, 209;
+            --callout-icon: lucide-sparkles;
+          }
+
+          .callout[data-callout="question"] {
+            --callout-color: 119, 185, 151;
+          }
+
+          .block-language-button {
+            display: inline-block;
+            width: min(100%, 320px);
+            margin: 6px 5px;
+          }
+
+          .block-language-button button {
+            width: 100%;
+            min-height: 52px;
+            border-radius: 15px;
+            font-size: 16px;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(0,0,0,.18);
+          }
+
+          .metadata-container {
+            border: 1px solid var(--lovely-border);
+            border-radius: 14px;
+            padding: 8px;
+            background: rgba(255,255,255,.018);
+          }
+
+          .canvas-node-container {
+            border-radius: 14px;
+          }
+
+          .mobile-toolbar {
+            border-top: 1px solid var(--lovely-border);
+          }
+
+          @media (max-width: 600px) {
+            body {
+              --font-text-size: 17px;
+            }
+
+            .markdown-rendered h1 {
+              font-size: 1.65rem;
+            }
+
+            .markdown-rendered h2 {
+              font-size: 1.25rem;
+            }
+
+            .block-language-button {
+              width: 100%;
+              margin: 5px 0;
+            }
+          }
+          ''')
+
+          # ---------------------------------------------------------
+          # تنظیمات Obsidian
+          # ---------------------------------------------------------
+
+          app_settings = {
+              "alwaysUpdateLinks": True,
+              "newFileLocation": "folder",
+              "newFileFolderPath": "01-ورودی",
+              "attachmentFolderPath": "99-پیوست‌ها",
+              "useMarkdownLinks": False,
+              "showUnsupportedFiles": True,
+              "readableLineLength": True,
+              "strictLineBreaks": False,
+              "trashOption": "local"
+          }
+
+          appearance_settings = {
+              "accentColor": "#d5a85d",
+              "baseFontSize": 17,
+              "enabledCssSnippets": [
+                  "lovely-android"
+              ],
+              "showViewHeader": True
+          }
+
+          core_plugins = {
+              "file-explorer": True,
+              "global-search": True,
+              "switcher": True,
+              "graph": True,
+              "backlink": True,
+              "canvas": True,
+              "outgoing-link": True,
+              "tag-pane": True,
+              "properties": True,
+              "page-preview": True,
+              "daily-notes": False,
+              "templates": True,
+              "note-composer": True,
+              "command-palette": True,
+              "slash-command": True,
+              "editor-status": True,
+              "bookmarks": True,
+              "outline": True,
+              "word-count": True,
+              "file-recovery": True,
+              "bases": True
+          }
+
+          graph_settings = {
+              "collapse-filter": True,
+              "search": "-path:\"98-قالب‌ها\" -path:\"91-راهنما\"",
+              "showTags": False,
+              "showAttachments": False,
+              "hideUnresolved": False,
+              "showOrphans": True,
+              "collapse-color-groups": False,
+              "colorGroups": [
+                  {
+                      "query": "path:\"02-دانش پایه\"",
+                      "color": {"a": 1, "rgb": 7514072}
+                  },
+                  {
+                      "query": "path:\"03-تفکر نقادانه\"",
+                      "color": {"a": 1, "rgb": 14319480}
+                  },
+                  {
+                      "query": "path:\"04-آزمایشگاه\"",
+                      "color": {"a": 1, "rgb": 7846303}
+                  },
+                  {
+                      "query": "path:\"05-من متفکر\"",
+                      "color": {"a": 1, "rgb": 14395485}
+                  },
+                  {
+                      "query": "path:\"01-ورودی\"",
+                      "color": {"a": 1, "rgb": 8421504}
+                  }
+              ],
+              "showArrow": True,
+              "nodeSizeMultiplier": 1.2,
+              "lineSizeMultiplier": 1.0,
+              "centerStrength": 0.45,
+              "repelStrength": 10,
+              "linkStrength": 1,
+              "linkDistance": 250,
+              "scale": 0.8
+          }
+
+          write_json(".obsidian/app.json", app_settings)
+          write_json(".obsidian/appearance.json", appearance_settings)
+          write_json(".obsidian/core-plugins.json", core_plugins)
+          write_json(".obsidian/graph.json", graph_settings)
+          write_json(".obsidian/hotkeys.json", {})
+          write_json(".obsidian/types.json", {
+              "types": {
+                  "aliases": "aliases",
+                  "cssclasses": "multitext",
+                  "tags": "tags",
+                  "summary": "text",
+                  "status": "text",
+                  "maturity": "text",
+                  "related": "multitext",
+                  "associated-with": "multitext",
+                  "source-work": "multitext",
+                  "created": "date",
+                  "updated": "date"
+              }
+          })
+
+          # ---------------------------------------------------------
+          # تنظیم افزونه‌ها
+          # ---------------------------------------------------------
+
+          wanted_plugins = [
+              "quickadd",
+              "templater-obsidian",
+              "buttons",
+              "dataview",
+              "homepage",
+              "highlightr-plugin",
+              "obsidian-style-settings",
+              "omnisearch",
+              "obsidian-excalidraw-plugin"
+          ]
+
+          # فقط افزونه‌هایی را کپی می‌کنیم که در مخزن فعلی موجودند
+          installed_plugins = []
+
+          for plugin in wanted_plugins:
+              source = ROOT / ".obsidian" / "plugins" / plugin
+              if source.exists():
+                  copy_if_exists(
+                      f".obsidian/plugins/{plugin}",
+                      f".obsidian/plugins/{plugin}"
+                  )
+                  installed_plugins.append(plugin)
+
+          write_json(".obsidian/community-plugins.json", installed_plugins)
+
+          # Homepage
+          homepage = {
+              "version": 4,
+              "homepages": {
+                  "خانه": {
+                      "value": "00-خانه/🏠 خانه",
+                      "kind": "File",
+                      "openOnStartup": True,
+                      "openMode": "Replace all open notes",
+                      "manualOpenMode": "Keep open notes",
+                      "view": "Reading view",
+                      "revertView": True,
+                      "openWhenEmpty": True,
+                      "refreshDataview": True,
+                      "autoCreate": False,
+                      "autoScroll": False,
+                      "pin": True,
+                      "commands": [],
+                      "alwaysApply": False,
+                      "hideReleaseNotes": True
+                  }
+              },
+              "separateMobile": False
+          }
+
+          write_json(".obsidian/plugins/homepage/data.json", homepage)
+
+          # Templater
+          templater = {
+              "command_timeout": 5,
+              "templates_folder": "98-قالب‌ها",
+              "templates_pairs": [],
+              "trigger_on_file_creation": False,
+              "auto_jump_to_cursor": True,
+              "enable_system_commands": False,
+              "shell_path": "",
+              "user_scripts_folder": "",
+              "enable_folder_templates": False,
+              "folder_templates": [],
+              "enable_file_templates": False,
+              "file_templates": [],
+              "syntax_highlighting": True,
+              "syntax_highlighting_mobile": True,
+              "enabled_templates_hotkeys": [],
+              "startup_templates": [],
+              "intellisense_render": 1
+          }
+
+          write_json(".obsidian/plugins/templater-obsidian/data.json", templater)
+
+          # QuickAdd
+          def quickadd_template(name, template, folder, emoji):
+              return {
+                  "id": str(uuid.uuid4()),
+                  "name": name,
+                  "type": "Template",
+                  "command": True,
+                  "templatePath": template,
+                  "fileNameFormat": {
+                      "enabled": True,
+                      "format": "{{VALUE}}"
+                  },
+                  "folder": {
+                      "enabled": True,
+                      "folders": [folder],
+                      "chooseWhenCreatingNote": False,
+                      "createInSameFolderAsActiveFile": False
+                  },
+                  "appendLink": False,
+                  "incrementFileName": False,
+                  "openFileInNewTab": False,
+                  "openFile": True,
+                  "emoji": emoji
+              }
+
+          quickadd_choices = [
+              quickadd_template(
+                  "مفهوم جدید",
+                  "98-قالب‌ها/قالب مفهوم.md",
+                  "02-دانش پایه/مفاهیم فلسفی",
+                  "💡"
+              ),
+              quickadd_template(
+                  "واژه جدید",
+                  "98-قالب‌ها/قالب واژه.md",
+                  "02-دانش پایه/واژگان فلسفی",
+                  "📖"
+              ),
+              quickadd_template(
+                  "فیلسوف جدید",
+                  "98-قالب‌ها/قالب فیلسوف.md",
+                  "02-دانش پایه/فلاسفه",
+                  "👤"
+              ),
+              quickadd_template(
+                  "منبع جدید",
+                  "98-قالب‌ها/قالب منبع.md",
+                  "02-دانش پایه/آثار و منابع",
+                  "📚"
+              ),
+              quickadd_template(
+                  "تحلیل استدلال",
+                  "98-قالب‌ها/قالب استدلال.md",
+                  "03-تفکر نقادانه/استدلال‌ها",
+                  "🔗"
+              ),
+              quickadd_template(
+                  "مغالطه یا سوگیری",
+                  "98-قالب‌ها/قالب مغالطه.md",
+                  "03-تفکر نقادانه/مغالطه‌ها و سوگیری‌ها",
+                  "⚠️"
+              ),
+              quickadd_template(
+                  "سؤال باز",
+                  "98-قالب‌ها/قالب سؤال باز.md",
+                  "03-تفکر نقادانه/سوالات باز",
+                  "❓"
+              ),
+              quickadd_template(
+                  "ایده شخصی",
+                  "98-قالب‌ها/قالب ایده شخصی.md",
+                  "05-من متفکر/ایده‌های شخصی",
+                  "💭"
+              ),
+              quickadd_template(
+                  "آزمایش فکری",
+                  "98-قالب‌ها/قالب آزمایش فکری.md",
+                  "04-آزمایشگاه/آزمایش‌های فکری",
+                  "🧪"
+              )
+          ]
+
+          quickadd = {
+              "choices": quickadd_choices,
+              "inputPrompt": "single-line",
+              "persistInputPromptDrafts": True,
+              "useSelectionAsCaptureValue": True,
+              "devMode": False,
+              "templateFolderPath": "98-قالب‌ها",
+              "announceUpdates": "major",
+              "version": "2.12.3",
+              "globalVariables": {},
+              "onePageInputEnabled": False,
+              "disableOnlineFeatures": True,
+              "enableRibbonIcon": True,
+              "showCaptureNotification": True,
+              "showInputCancellationNotification": False,
+              "enableTemplatePropertyTypes": True
+          }
+
+          write_json(".obsidian/plugins/quickadd/data.json", quickadd)
+
+          # Note Composer
+          note_composer = {
+              "promptDelete": True,
+              "templateFile": "98-قالب‌ها/استخراج انتخاب به مفهوم.md"
+          }
+          write_json(".obsidian/note-composer.json", note_composer)
+
+          # Templates core plugin
+          write_json(".obsidian/templates.json", {
+              "folder": "98-قالب‌ها",
+              "dateFormat": "YYYY-MM-DD",
+              "timeFormat": "HH:mm"
+          })
+
+          # File Recovery
+          write_json(".obsidian/file-recovery.json", {
+              "historyInterval": 5,
+              "historyLength": 720
+          })
+
+          # ---------------------------------------------------------
+          # انتقال امن یادداشت‌های شخصی موجود
+          # ---------------------------------------------------------
+
+          personal_files = [
+              "غریزه مهم بودن یا mattering instinct.md",
+              "مهم.md"
+          ]
+
+          for filename in personal_files:
+              source = ROOT / filename
+              if source.exists():
+                  shutil.copy2(source, VAULT / "01-ورودی" / filename)
+
+          guide_source = ROOT / "Markdown و  Obsidian.md"
+          if guide_source.exists():
+              shutil.copy2(
+                  guide_source,
+                  VAULT / "91-راهنما" / "راهنمای Markdown قبلی.md"
+              )
+
+          # ---------------------------------------------------------
+          # README داخل Vault
+          # ---------------------------------------------------------
+
+          write("README.md", r'''
+          # My Lovely AI — Android Vault
+
+          نسخهٔ بازطراحی‌شده برای:
+
+          - یادگیری فلسفه
+          - تفکر نقادانه
+          - ویکی شخصی و لینک‌محور
+          - استفادهٔ راحت در Android
+          - ساخت مفهوم با دکمه
+          - Canvas و Mermaid
+          - بازیابی نوشته‌های پاک‌شده
+
+          شروع کار: فایل `00-خانه/🏠 خانه.md` را باز کن.
+          ''')
+
+          # فایل جلوگیری از انتشار تنظیمات خصوصی
+          write(".gitignore", r'''
+          .trash/
+          .smart-env/
+          .obsidian/workspace.json
+          .obsidian/workspace-mobile.json
+          .obsidian/cache
+          .obsidian/plugins/*/data.json
+          !.obsidian/plugins/quickadd/data.json
+          !.obsidian/plugins/templater-obsidian/data.json
+          !.obsidian/plugins/homepage/data.json
+          ''')
+
+          # ---------------------------------------------------------
+          # ساخت ZIP
+          # ---------------------------------------------------------
+
+          with zipfile.ZipFile(
+              ZIP_FILE,
+              "w",
+              zipfile.ZIP_DEFLATED
+          ) as archive:
+              for path in VAULT.rglob("*"):
+                  if path.is_file():
+                      archive.write(
+                          path,
+                          Path("Final-Vault") / path.relative_to(VAULT)
+                      )
+
+          print("Vault created:", VAULT)
+          print("ZIP created:", ZIP_FILE)
+          print("Installed plugins:", installed_plugins)
+          PYTHON
+
+          python /tmp/build_vault.py
+
+      - name: ثبت خروجی نهایی در مخزن
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add Final-Vault My-lovely-ai-Android.zip
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Build final Android Obsidian vault"
+            git push
+          fi
+
+      - name: آپلود ZIP به عنوان Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: My-lovely-ai-Android
+          path: My-lovely-ai-Android.zip
+          retention-days: 30
